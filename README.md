@@ -13,9 +13,16 @@ Open it in your browser with GitHub Codespaces, nothing to install:
 
 The button starts a Codespaces machine (2 vCPU, 8 GB RAM) on the visitor's own GitHub account, free within their monthly Codespaces hours, with everything already set up.
 
-To run it on your own computer instead, you need Docker: open the folder in VS Code and choose "Reopen in Container".
+To run it on your own computer instead, you need Docker: open the folder in VS Code and choose "Reopen in Container". Then, either way:
 
-Either way, follow the README of a stage once it is up, and stop the codespace when you are done.
+```bash
+cd stage-00-hello-router
+sudo containerlab deploy -t office.clab.yml            # start the stage
+# ... follow that stage's README ...
+sudo containerlab destroy -t office.clab.yml --cleanup # stop it and clean up
+```
+
+For another stage, `cd` into its folder and run the same commands (the file is always `office.clab.yml`). Stop the codespace when you are done.
 
 ## Stages
 
