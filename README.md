@@ -3,7 +3,7 @@
 A small office network, built one stage at a time with [Containerlab](https://containerlab.dev). Each stage is a
 folder you can run on its own: the previous stage plus one new skill.
 
-Every stage keeps the same device names and addresses, and each finished stage has a git tag (`stage-00`, `stage-01`, ...).
+Every stage keeps the same device names and addresses.
 
 ## Run it in your browser
 
