@@ -7,7 +7,9 @@ Every stage keeps the same device names and addresses.
 
 ## Run it in your browser
 
-<a href="https://codespaces.new/nvshmt/small-office-network?quickstart=1"><img src="https://gitlab.com/rdodin/pics/-/wikis/uploads/d78a6f9f6869b3ac3c286928dd52fa08/run_in_codespaces-v1.svg" alt="Run in GitHub Codespaces"></a>
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/nvshmt/small-office-network?quickstart=1)
+
+Or open [codespaces.new/nvshmt/small-office-network](https://codespaces.new/nvshmt/small-office-network?quickstart=1).
 
 Opens the network on a GitHub Codespaces machine (2 vCPU, 8 GB RAM), free within your GitHub account's monthly
 Codespaces hours. Then follow the README of a stage. Nothing is installed on your computer. Stop the codespace when you are done.
