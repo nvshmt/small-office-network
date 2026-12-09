@@ -24,3 +24,7 @@ Codespaces hours. Then follow the README of a stage. Nothing is installed on you
 |---|---|---|
 | Staff | 10.10.10.0/24 | 10.10.10.1 |
 | Guest | 10.20.20.0/24 | 10.20.20.1 |
+
+---
+
+© 2026 Novi Sushmita. All rights reserved.
