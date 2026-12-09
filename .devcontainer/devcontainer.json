@@ -1,0 +1,14 @@
+{
+  "name": "office-network-lab",
+  "image": "ghcr.io/srl-labs/containerlab/devcontainer-dind-slim:0.83.0",
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "8gb",
+    "storage": "32gb"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["srl-labs.vscode-containerlab"]
+    }
+  }
+}
