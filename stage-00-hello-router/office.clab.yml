@@ -4,10 +4,10 @@
 #   STAFF-1 (10.10.10.11) ---- R1 ---- GUEST-1 (10.20.20.11)
 #           10.10.10.0/24              10.20.20.0/24
 #
-# Every stage uses the lab name "office" and the same device names and addresses,
+# Every stage uses the topology name "office" and the same device names and addresses,
 # so the test commands stay the same from stage to stage.
 name: office
-mgmt:                                     # lab management network, kept apart from other Docker networks
+mgmt:                                     # management network, kept apart from other Docker networks
   network: clab-office
   ipv4-subnet: 172.30.30.0/24
   ipv6-subnet: 3fff:172:30:30::/64

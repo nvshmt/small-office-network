@@ -11,7 +11,7 @@ STAFF-1 (10.10.10.11) ---- R1 ---- GUEST-1 (10.20.20.11)
 
 ```bash
 cd stage-00-hello-router
-sudo containerlab deploy -t lab.clab.yml
+sudo containerlab deploy -t office.clab.yml
 ```
 
 ## Try it
@@ -32,5 +32,5 @@ C>* 10.20.20.0/24 is directly connected, eth2
 ## Stop it
 
 ```bash
-sudo containerlab destroy -t lab.clab.yml --cleanup
+sudo containerlab destroy -t office.clab.yml --cleanup
 ```
