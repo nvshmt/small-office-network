@@ -5,14 +5,17 @@ folder you can run on its own: the previous stage plus one new skill.
 
 Every stage keeps the same device names and addresses.
 
-## Run it in your browser
+## Run it
+
+Open it in your browser with GitHub Codespaces, nothing to install:
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/nvshmt/small-office-network?quickstart=1)
 
-Or open [codespaces.new/nvshmt/small-office-network](https://codespaces.new/nvshmt/small-office-network?quickstart=1).
+The button starts a Codespaces machine (2 vCPU, 8 GB RAM) on the visitor's own GitHub account, free within their monthly Codespaces hours, with everything already set up.
 
-Opens the network on a GitHub Codespaces machine (2 vCPU, 8 GB RAM), free within your GitHub account's monthly
-Codespaces hours. Then follow the README of a stage. Nothing is installed on your computer. Stop the codespace when you are done.
+To run it on your own computer instead, you need Docker: open the folder in VS Code and choose "Reopen in Container".
+
+Either way, follow the README of a stage once it is up, and stop the codespace when you are done.
 
 ## Stages
 
