@@ -34,3 +34,7 @@ C>* 10.20.20.0/24 is directly connected, eth2
 ```bash
 sudo containerlab destroy -t office.clab.yml --cleanup
 ```
+
+---
+
+© 2026 Novi Sushmita. All rights reserved.

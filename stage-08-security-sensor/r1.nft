@@ -1,0 +1,13 @@
+# Author: Novi Sushmita
+#
+# nftables on R1: Guest isolation. A device on the Guest VLAN cannot open any connection to the Staff
+# network or to the servers; Guest only gets the internet. Replies to traffic that Staff started are let back in.
+flush ruleset
+
+table inet filter {
+  chain forward {
+    type filter hook forward priority filter; policy accept;
+    ct state established,related accept
+    iifname "eth1.20" ip daddr { 10.10.10.0/24, 10.30.30.0/24 } counter drop comment "Guest to Staff and Servers"
+  }
+}

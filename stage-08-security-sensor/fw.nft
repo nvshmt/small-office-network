@@ -1,0 +1,29 @@
+# Author: Novi Sushmita
+#
+# nftables on FW, the office's edge firewall. eth1 faces the internet, eth2 faces R1 (the office).
+# Default: drop. The office may start connections to the internet; nothing from the internet may start a
+# connection in. Every dropped packet from the internet is logged (NFLOG group 1).
+flush ruleset
+
+table inet filter {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iif "lo" accept
+    ct state established,related accept
+    iifname "eth2" accept comment "the office may reach FW"
+    iifname "eth1" log group 1 prefix "FW drop " counter drop comment "internet to FW"
+  }
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state established,related accept
+    iifname "eth2" oifname "eth1" accept comment "office to internet"
+    iifname "eth1" log group 1 prefix "FW drop " counter drop comment "internet to office"
+  }
+}
+
+table ip nat {
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    oifname "eth1" masquerade comment "the office shares FW's public address"
+  }
+}
