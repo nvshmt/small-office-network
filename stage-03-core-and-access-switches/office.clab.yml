@@ -1,0 +1,102 @@
+# Author: Novi Sushmita
+#
+# Stage 03 · Core and Access Switches
+# The office grows to two access switches. Each one has a Staff port and a Guest port, and a trunk to
+# the core switch; the core switch has one trunk to R1. Staff on different switches talk directly,
+# through the core, without R1.
+#
+#                     R1 (gateways .1, DHCP)
+#                     || trunk
+#                   SW-CORE
+#            trunk /         \ trunk
+#              SW-A           SW-B
+#             /    \         /    \
+#       STAFF-1  GUEST-1  STAFF-2  GUEST-2
+#        .11      .11       .12      .12
+#
+name: office
+mgmt:                                     # management network, kept apart from other Docker networks
+  network: clab-office
+  ipv4-subnet: 172.30.30.0/24
+  ipv6-subnet: 3fff:172:30:30::/64
+topology:
+  nodes:
+    r1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.2.1
+      binds:
+        - dhcp.conf:/etc/office/dhcp.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - ip link add link eth1 name eth1.10 type vlan id 10
+        - ip link add link eth1 name eth1.20 type vlan id 20
+        - ip addr add 10.10.10.1/24 dev eth1.10
+        - ip addr add 10.20.20.1/24 dev eth1.20
+        - ip link set eth1.10 up
+        - ip link set eth1.20 up
+        - apk add --no-cache dnsmasq
+        - dnsmasq --conf-file=/etc/office/dhcp.conf --log-facility=/var/log/dhcp.log
+    sw-core:                              # every port is a trunk: eth1 to R1, eth2 to SW-A, eth3 to SW-B
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - apk add --no-cache iproute2
+        - ip link add br0 type bridge vlan_filtering 1
+        - sh -c 'for p in eth1 eth2 eth3; do ip link set $p master br0; bridge vlan del dev $p vid 1; bridge vlan add dev $p vid 10; bridge vlan add dev $p vid 20; done'
+        - ip link set br0 up
+    sw-a:                                 # eth1 trunk to the core, eth2 Staff, eth3 Guest
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - apk add --no-cache iproute2
+        - ip link add br0 type bridge vlan_filtering 1
+        - sh -c 'for p in eth1 eth2 eth3; do ip link set $p master br0; bridge vlan del dev $p vid 1; done'
+        - bridge vlan add dev eth1 vid 10
+        - bridge vlan add dev eth1 vid 20
+        - bridge vlan add dev eth2 vid 10 pvid untagged
+        - bridge vlan add dev eth3 vid 20 pvid untagged
+        - ip link set br0 up
+    sw-b:                                 # same as SW-A
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - apk add --no-cache iproute2
+        - ip link add br0 type bridge vlan_filtering 1
+        - sh -c 'for p in eth1 eth2 eth3; do ip link set $p master br0; bridge vlan del dev $p vid 1; done'
+        - bridge vlan add dev eth1 vid 10
+        - bridge vlan add dev eth1 vid 20
+        - bridge vlan add dev eth2 vid 10 pvid untagged
+        - bridge vlan add dev eth3 vid 20 pvid untagged
+        - ip link set br0 up
+    staff-1:
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - ip route del default
+        - udhcpc -i eth1 -x hostname:staff-1 -b -t 5 -T 3 -A 3
+    guest-1:
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - ip route del default
+        - udhcpc -i eth1 -x hostname:guest-1 -b -t 5 -T 3 -A 3
+    staff-2:
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - ip route del default
+        - udhcpc -i eth1 -x hostname:staff-2 -b -t 5 -T 3 -A 3
+    guest-2:
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - ip route del default
+        - udhcpc -i eth1 -x hostname:guest-2 -b -t 5 -T 3 -A 3
+  links:
+    - endpoints: ["sw-core:eth1", "r1:eth1"]
+    - endpoints: ["sw-core:eth2", "sw-a:eth1"]
+    - endpoints: ["sw-core:eth3", "sw-b:eth1"]
+    - endpoints: ["staff-1:eth1", "sw-a:eth2"]
+    - endpoints: ["guest-1:eth1", "sw-a:eth3"]
+    - endpoints: ["staff-2:eth1", "sw-b:eth2"]
+    - endpoints: ["guest-2:eth1", "sw-b:eth3"]
