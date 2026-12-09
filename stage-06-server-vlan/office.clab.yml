@@ -1,0 +1,176 @@
+# Author: Novi Sushmita
+#
+# Stage 06 · Server VLAN
+# A third switch, SW-C, holds the servers in VLAN 30: WEB-SRV (the office intranet) and DNS-SRV (the office's
+# own names, like web.office.lan). Staff get DNS-SRV from DHCP; Guest get a public DNS server and still
+# cannot reach Staff or the servers.
+#
+#                   INTERNET (198.51.100.1, website 192.0.2.80, public DNS 192.0.2.53)
+#                     |
+#                     R1 (198.51.100.10, NAT, Guest filter; gateways .1, DHCP)
+#                     || trunk
+#                   SW-CORE
+#          trunk /     |     \ trunk
+#            SW-A    SW-B     SW-C
+#           /   \    /   \    /    \
+#     STAFF-1 GUEST-1 STAFF-2 GUEST-2 WEB-SRV  DNS-SRV
+#       .11     .11     .12     .12    10.30.30.10 .53
+#
+name: office
+mgmt:                                     # management network, kept apart from other Docker networks
+  network: clab-office
+  ipv4-subnet: 172.30.30.0/24
+  ipv6-subnet: 3fff:172:30:30::/64
+topology:
+  nodes:
+    r1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.2.1
+      binds:
+        - dhcp.conf:/etc/office/dhcp.conf:ro
+        - firewall.nft:/etc/office/firewall.nft:ro
+      exec:
+        - apk add --no-cache dnsmasq nftables
+        - sysctl -w net.ipv4.ip_forward=1
+        - ip link add link eth1 name eth1.10 type vlan id 10
+        - ip link add link eth1 name eth1.20 type vlan id 20
+        - ip link add link eth1 name eth1.30 type vlan id 30
+        - ip addr add 10.10.10.1/24 dev eth1.10    # Staff gateway
+        - ip addr add 10.20.20.1/24 dev eth1.20    # Guest gateway
+        - ip addr add 10.30.30.1/24 dev eth1.30    # Server gateway
+        - ip link set eth1.10 up
+        - ip link set eth1.20 up
+        - ip link set eth1.30 up
+        - ip addr add 198.51.100.10/24 dev eth2   # public address, internet side
+        - ip route replace default via 198.51.100.1
+        - nft -f /etc/office/firewall.nft
+        - dnsmasq --conf-file=/etc/office/dhcp.conf --log-facility=/var/log/dhcp.log
+    internet:                             # stand-in for the internet: knows only public addresses
+      kind: linux
+      image: alpine:3.20
+      binds:
+        - whoami.cgi:/etc/office/whoami.cgi:ro
+        - public-dns.conf:/etc/office/public-dns.conf:ro
+      exec:
+        - apk add --no-cache busybox-extras dnsmasq
+        - ip route del default
+        - ip addr add 198.51.100.1/24 dev eth1
+        - ip addr add 192.0.2.80/32 dev lo       # the public website
+        - ip addr add 192.0.2.53/32 dev lo       # the public DNS server
+        - install -D -m 755 /etc/office/whoami.cgi /www/cgi-bin/whoami
+        - httpd -p 192.0.2.80:80 -h /www
+        - dnsmasq --conf-file=/etc/office/public-dns.conf --log-facility=/var/log/dns.log
+    sw-core:                              # every port is a trunk: eth1 to R1, eth2 SW-A, eth3 SW-B, eth4 SW-C
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - apk add --no-cache iproute2
+        - ip link add br0 type bridge vlan_filtering 1
+        - sh -c 'for p in eth1 eth2 eth3 eth4; do ip link set $p master br0; bridge vlan del dev $p vid 1; done'
+        - sh -c 'for v in 10 20 30; do bridge vlan add dev eth1 vid $v; done'      # to R1: all VLANs
+        - sh -c 'for p in eth2 eth3; do for v in 10 20; do bridge vlan add dev $p vid $v; done; done'
+        - bridge vlan add dev eth4 vid 30                                         # to SW-C: servers only
+        - ip link set br0 up
+    sw-c:                                 # eth1 trunk to the core (VLAN 30), eth2 WEB-SRV, eth3 DNS-SRV
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - apk add --no-cache iproute2
+        - ip link add br0 type bridge vlan_filtering 1
+        - sh -c 'for p in eth1 eth2 eth3; do ip link set $p master br0; bridge vlan del dev $p vid 1; done'
+        - bridge vlan add dev eth1 vid 30
+        - bridge vlan add dev eth2 vid 30 pvid untagged
+        - bridge vlan add dev eth3 vid 30 pvid untagged
+        - ip link set br0 up
+    web-srv:                              # servers keep fixed addresses
+      kind: linux
+      image: alpine:3.20
+      binds:
+        - index.html:/www/index.html:ro
+      exec:
+        - apk add --no-cache busybox-extras
+        - ip addr add 10.30.30.10/24 dev eth1
+        - ip route replace default via 10.30.30.1
+        - httpd -p 80 -h /www
+    dns-srv:
+      kind: linux
+      image: alpine:3.20
+      binds:
+        - dns.conf:/etc/office/dns.conf:ro
+      exec:
+        - apk add --no-cache dnsmasq
+        - ip addr add 10.30.30.53/24 dev eth1
+        - ip route replace default via 10.30.30.1
+        - dnsmasq --conf-file=/etc/office/dns.conf --log-facility=/var/log/dns.log
+    sw-a:                                 # eth1 trunk to the core, eth2 Staff, eth3 Guest
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - apk add --no-cache iproute2
+        - ip link add br0 type bridge vlan_filtering 1
+        - sh -c 'for p in eth1 eth2 eth3; do ip link set $p master br0; bridge vlan del dev $p vid 1; done'
+        - bridge vlan add dev eth1 vid 10
+        - bridge vlan add dev eth1 vid 20
+        - bridge vlan add dev eth2 vid 10 pvid untagged
+        - bridge vlan add dev eth3 vid 20 pvid untagged
+        - ip link set br0 up
+    sw-b:                                 # same as SW-A
+      kind: linux
+      image: alpine:3.20
+      exec:
+        - apk add --no-cache iproute2
+        - ip link add br0 type bridge vlan_filtering 1
+        - sh -c 'for p in eth1 eth2 eth3; do ip link set $p master br0; bridge vlan del dev $p vid 1; done'
+        - bridge vlan add dev eth1 vid 10
+        - bridge vlan add dev eth1 vid 20
+        - bridge vlan add dev eth2 vid 10 pvid untagged
+        - bridge vlan add dev eth3 vid 20 pvid untagged
+        - ip link set br0 up
+    staff-1:
+      kind: linux
+      image: alpine:3.20
+      binds:
+        - dhcp-client.sh:/etc/office/dhcp-client.sh:ro
+      exec:
+        - ip route del default
+        - install -m 755 /etc/office/dhcp-client.sh /usr/local/bin/dhcp-client
+        - udhcpc -i eth1 -x hostname:staff-1 -s /usr/local/bin/dhcp-client -b -t 5 -T 3 -A 3
+    guest-1:
+      kind: linux
+      image: alpine:3.20
+      binds:
+        - dhcp-client.sh:/etc/office/dhcp-client.sh:ro
+      exec:
+        - ip route del default
+        - install -m 755 /etc/office/dhcp-client.sh /usr/local/bin/dhcp-client
+        - udhcpc -i eth1 -x hostname:guest-1 -s /usr/local/bin/dhcp-client -b -t 5 -T 3 -A 3
+    staff-2:
+      kind: linux
+      image: alpine:3.20
+      binds:
+        - dhcp-client.sh:/etc/office/dhcp-client.sh:ro
+      exec:
+        - ip route del default
+        - install -m 755 /etc/office/dhcp-client.sh /usr/local/bin/dhcp-client
+        - udhcpc -i eth1 -x hostname:staff-2 -s /usr/local/bin/dhcp-client -b -t 5 -T 3 -A 3
+    guest-2:
+      kind: linux
+      image: alpine:3.20
+      binds:
+        - dhcp-client.sh:/etc/office/dhcp-client.sh:ro
+      exec:
+        - ip route del default
+        - install -m 755 /etc/office/dhcp-client.sh /usr/local/bin/dhcp-client
+        - udhcpc -i eth1 -x hostname:guest-2 -s /usr/local/bin/dhcp-client -b -t 5 -T 3 -A 3
+  links:
+    - endpoints: ["r1:eth2", "internet:eth1"]
+    - endpoints: ["sw-core:eth1", "r1:eth1"]
+    - endpoints: ["sw-core:eth2", "sw-a:eth1"]
+    - endpoints: ["sw-core:eth3", "sw-b:eth1"]
+    - endpoints: ["sw-core:eth4", "sw-c:eth1"]
+    - endpoints: ["web-srv:eth1", "sw-c:eth2"]
+    - endpoints: ["dns-srv:eth1", "sw-c:eth3"]
+    - endpoints: ["staff-1:eth1", "sw-a:eth2"]
+    - endpoints: ["guest-1:eth1", "sw-a:eth3"]
+    - endpoints: ["staff-2:eth1", "sw-b:eth2"]
+    - endpoints: ["guest-2:eth1", "sw-b:eth3"]
